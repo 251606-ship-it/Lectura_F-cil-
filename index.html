@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>한국형 렉투라 파실(Lectura Fácil) 변환기</title>
+    <!-- 이쁘고 트렌디한 Pretendard 웹폰트 로드 -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+    <style>
+        :root {
+            --primary-color: #e32636; /* 스페인 국기색 레드 */
+            --primary-hover: #c11f2c;
+            --accent-color: #1a428a; /* 변환 단어용 신뢰감을 주는 딥블루 */
+            --card-bg: rgba(255, 255, 255, 0.95);
+            --text-color: #2d3748;
+            --border-color: #e2e8f0;
+        }
+
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            /* 스페인의 따뜻한 감성을 담은 은은하고 이쁜 그라데이션 배경 */
+            background: linear-gradient(135deg, #fff5f5 0%, #fffdf0 50%, #f0f7ff 100%);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            line-height: 1.7;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 880px;
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 24px;
+            /* 부드러운 카드 섀도우 효과 */
+            box-shadow: 0 20px 40px rgba(227, 38, 54, 0.06), 0 1px 3px rgba(0, 0, 0, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 35px;
+            border-bottom: 2px dashed var(--border-color);
+            padding-bottom: 25px;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            font-size: 28px;
+            margin: 0;
+            font-weight: 800;
+            letter-spacing: -0.7px;
+            text-shadow: 1px 1px 0px rgba(255,255,255,0.8);
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .grid-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .box {
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .label-area {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        label {
+            font-weight: 700;
+            color: #4a5568;
+            font-size: 16px;
+            letter-spacing: -0.3px;
+        }
+
+        .tts-btn {
+            background: #f0f4f9;
+            border: none;
+            cursor: pointer;
+            padding: 6px 12px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-family: 'Pretendard', sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--accent-color);
+            transition: all 0.2s ease;
+        }
+
+        .tts-btn:hover {
+            background-color: var(--accent-color);
+            color: white;
+            transform: scale(1.03);
+        }
+
+        .tts-btn svg {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+        }
+
+        /* 텍스트 상자 스타일 일괄 지정 및 이쁜 곡선 처리 */
+        textarea, .output-box {
+            width: 100%;
+            height: 260px;
+            padding: 20px;
+            border: 2px solid #e2e8f0;
+            border-radius: 16px;
+            font-family: 'Pretendard', sans-serif;
+            font-size: 15px;
+            box-sizing: border-box;
+            resize: none;
+            transition: all 0.2s ease;
+            background-color: #fafbfc;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+            color: #2d3748;
+        }
+
+        textarea:focus {
+            border-color: var(--primary-color);
+            background-color: #ffffff;
+            box-shadow: 0 0 0 4px rgba(227, 38, 54, 0.1);
+            outline: none;
+        }
+
+        /* 결과창은 연한 블루/레드 톤의 화사한 배경으로 지정 */
+        .output-box {
+            background-color: #f5f9ff;
+            border-color: #dbeafe;
+            color: #1a202c;
+            /* 어려운 원본 문장 전체에 굵은 느낌(볼드) 부여 */
+            font-weight: 600; 
+        }
+
+        /* 쉬운 표현으로 변환되어 더욱 강조되는 글자 스타일 */
+        .clickable-word {
+            font-weight: 800; /* 초강력 볼드 처리 */
+            color: var(--primary-color); /* 시선을 확 끄는 레드 톤 */
+            background-color: #fff0f0; /* 글자 뒤 연한 붉은색 배경 */
+            border-bottom: 2px solid var(--primary-color);
+            padding: 2px 4px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-block;
+            margin: 0 1px;
+        }
+
+        .clickable-word:hover {
+            background-color: var(--primary-color);
+            color: white;
+            transform: translateY(-1px);
+        }
+
+        .btn-container {
+            text-align: center;
+            margin-top: 30px;
+        }
+
+        button.btn-main {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 15px 50px;
+            font-family: 'Pretendard', sans-serif;
+            font-size: 17px;
+            font-weight: 700;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(227, 38, 54, 0.2);
+            transition: all 0.2s ease;
+        }
+
+        button.btn-main:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(227, 38, 54, 0.3);
+        }
+
+        /* 모달 팝업 사전 스타일 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(45, 55, 72, 0.4);
+            backdrop-filter: blur(5px);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-box {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.12);
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            border: 1px solid rgba(255, 255, 255, 0.8);
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.85); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #a0aec0;
+            line-height: 1;
+        }
+
+        .modal-close:hover {
+            color: #4a5568;
+        }
+
+        .modal-header {
+            border-bottom: 2px solid #f7fafc;
+            padding-bottom: 12px;
+            margin-bottom: 20px;
+        }
+
+        .modal-title {
+            font-size: 19px;
+            font-weight: 800;
+            color: var(--accent-color);
+        }
+
+        .modal-body {
+            font-size: 15px;
+            color: #4a5568;
+        }
+
+        .modal-row {
+            margin-bottom: 12px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .modal-label {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #a0aec0;
+            margin-bottom: 3px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .modal-value {
+            font-weight: 600;
+            color: #2d3748;
+        }
+
+        .modal-value-desc {
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--primary-color);
+        }
+
+        footer {
+            margin-top: 45px;
+            font-size: 13px;
+            color: #a0aec0;
+            text-align: center;
+            border-top: 1px dashed var(--border-color);
+            padding-top: 25px;
+        }
+
+        .developer {
+            font-weight: 700;
+            color: #4a5568;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Lectura Fácil ── 한국형 '쉬운 읽기' 변환기</h1>
+    </header>
+
+    <div class="grid-container">
+        <!-- 입력 창 -->
+        <div class="box">
+            <div class="label-area">
+                <label for="input-text">어려운 법률·행정 문장 입력</label>
+            </div>
+            <textarea id="input-text" placeholder="여기에 어려운 공공 문서나 안내문을 입력해 보세요."></textarea>
+        </div>
+
+        <!-- 변환 창 -->
+        <div class="box">
+            <div class="label-area">
+                <label for="output-text">렉투라 파실(쉬운 언어) 변환 결과</label>
+                <!-- TTS (소리 내어 읽기) 버튼 -->
+                <button class="tts-btn" onclick="speakText()" title="쉬운 언어로 변환된 결과를 소리 내어 읽어줍니다.">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                    </svg>
+                    소리 내어 읽기
+                </button>
+            </div>
+            <!-- 일반 div를 사용해 내부에 클릭 가능한 HTML 요소 생성 -->
+            <div id="output-text" class="output-box">변환된 쉬운 문장이 여기에 나타납니다. 어려운 단어가 변환된 곳을 클릭하면 상세 사전과 다국어 번역을 볼 수 있습니다.</div>
+        </div>
+    </div>
+
+    <div class="btn-container">
+        <button class="btn-main" onclick="transformText()">쉬운 언어로 변환하기</button>
+    </div>
+
+    <footer>
+        개발자: <span class="developer">백시연</span>
+    </footer>
+</div>
+
+<!-- 미니 팝업창 (모달) -->
+<div id="modal-overlay" class="modal-overlay" onclick="closeModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+        <button class="modal-close" onclick="closeModal()">&times;</button>
+        <div class="modal-header">
+            <div id="word-title" class="modal-title">단어 정보</div>
+        </div>
+        <div class="modal-body">
+            <div class="modal-row">
+                <span class="modal-label">쉬운 한국어 풀이</span>
+                <span id="word-desc" class="modal-value-desc">-</span>
+            </div>
+            <div class="modal-row" style="margin-top: 15px;">
+                <span class="modal-label">English (영어)</span>
+                <span id="word-eng" class="modal-value">-</span>
+            </div>
+            <div class="modal-row">
+                <span class="modal-label">Español (스페인어)</span>
+                <span id="word-esp" class="modal-value">-</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 단어들의 한글 풀이 및 영어, 스페인어 다국어 정보 딕셔너리
+    const wordDetails = {
+        "오늘": {
+            orig: "금일",
+            desc: "지금 지나가고 있는 이 날",
+            eng: "Today",
+            esp: "Hoy"
+        },
+        "다음 날(내일)": {
+            orig: "익일",
+            desc: "오늘의 바로 다음 날",
+            eng: "Next day (Tomorrow)",
+            esp: "El día siguiente"
+        },
+        "내일": {
+            orig: "명일",
+            desc: "오늘의 바로 다음 날",
+            eng: "Tomorrow",
+            esp: "Mañana"
+        },
+        "이번": {
+            orig: "금번",
+            desc: "가장 최근에 지나갔거나 다가오는 차례",
+            eng: "This time",
+            esp: "Esta vez"
+        },
+        "정해진": {
+            orig: "소정의",
+            desc: "미리 정해둔 바가 있는",
+            eng: "Prescribed / Designated",
+            esp: "Determinado / Prescrito"
+        },
+        "가지고": {
+            orig: "지참하여",
+            desc: "물건 등을 손에 들거나 몸에 지니고",
+            eng: "Bringing / Carrying",
+            esp: "Llevando consigo"
+        },
+        "제출해 주세요": {
+            orig: "제출하여 주시기 바랍니다",
+            desc: "서류나 의견을 기관에 공식적으로 내 달라는 요청",
+            eng: "Please submit",
+            esp: "Por favor, entregue"
+        },
+        "손해를 볼 수 있습니다": {
+            orig: "불이익이 발생할 수 있습니다",
+            desc: "제출 기한을 지키지 않았을 때 이익을 얻지 못하거나 안 좋은 상황에 처할 수 있음",
+            eng: "Disadvantages may occur",
+            esp: "Puede haber desventajas"
+        },
+        "제때 하지 않고 미루다": {
+            orig: "해태하다",
+            desc: "해야 할 행동을 게을리하여 제때 하지 않다 (법률 용어)",
+            eng: "Neglect (one's duty)",
+            esp: "Descuidar"
+        },
+        "알립니다": {
+            orig: "고지합니다",
+            desc: "공식적인 사실을 널리 알려 깨닫게 함",
+            eng: "Notify / Inform",
+            esp: "Notificar"
+        },
+        "내시기 바랍니다": {
+            orig: "납부하시기 바랍니다",
+            desc: "세금이나 공과금 등을 공식적으로 내다",
+            eng: "Please pay",
+            esp: "Por favor, pague"
+        },
+        "받는 사람": {
+            orig: "수취인",
+            desc: "우편물이나 택배, 서류 등을 받는 대상",
+            eng: "Recipient",
+            esp: "Destinatario"
+        },
+        "보내는 사람": {
+            orig: "송신인",
+            desc: "우편물이나 통신 신호 등을 보내는 주체",
+            eng: "Sender",
+            esp: "Remitente"
+        },
+        "올리다": {
+            orig: "계양하다",
+            desc: "국기나 깃발을 높이 달아 올리다",
+            eng: "Hoist / Fly (a flag)",
+            esp: "Izar (la bandera)"
+        },
+        "경위서(사고 경위를 적은 종이)": {
+            orig: "시말서",
+            desc: "잘못이나 사고가 일어난 과정을 상세히 적은 문서",
+            eng: "Written apology / Incident report",
+            esp: "Carta de explicación"
+        },
+        "모두 같이 봄": {
+            orig: "공람",
+            desc: "공식 문서를 여러 사람이 공동으로 나누어 봄",
+            eng: "Public reading / Circulation",
+            esp: "Lectura pública"
+        },
+        "미리 지급함": {
+            orig: "가불",
+            desc: "정해진 날짜가 오기 전에 월급이나 돈을 미리 당겨 받음",
+            eng: "Advance payment",
+            esp: "Anticipo de pago"
+        },
+        "거절(신청을 받아들이지 않음)": {
+            orig: "각하",
+            desc: "형식적 요건을 갖추지 못해 소송이나 행정 신청을 아예 수리하지 않고 거절함 (법률 용어)",
+            eng: "Dismissal / Rejection",
+            esp: "Desestimación"
+        }
+    };
+
+    // 음성 합성 엔진
+    let synth = window.speechSynthesis;
+    let currentUtterance = null;
+
+    // 1. 쉬운 언어 변환 로직
+    function transformText() {
+        let inputText = document.getElementById("input-text").value;
+        
+        if (inputText.trim() === "") {
+            alert("변환할 문장을 입력해 주세요!");
+            return;
+        }
+
+        // HTML 특수기호 안전 처리
+        let outputText = inputText
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+
+        // 사전 매칭 및 'clickable-word' 클래스로 감싸서 렌더링
+        for (let targetWord in wordDetails) {
+            let origWord = wordDetails[targetWord].orig;
+            let regex = new RegExp(origWord, "g");
+            
+            // 클릭 시 showWordInfo('타겟단어')를 호출하는 span 태그로 감쌈
+            outputText = outputText.replace(regex, `<span class="clickable-word" onclick="showWordInfo('${targetWord}')">${targetWord}</span>`);
+        }
+
+        document.getElementById("output-text").innerHTML = outputText;
+
+        if (synth.speaking) {
+            synth.cancel();
+        }
+    }
+
+    // 2. 단어 클릭 시 미니 사전 팝업 노출 기능
+    function showWordInfo(targetWord) {
+        const info = wordDetails[targetWord];
+        if (!info) return;
+
+        document.getElementById("word-title").innerText = `단어 사전 [ ${info.orig} ➔ ${targetWord} ]`;
+        document.getElementById("word-desc").innerText = info.desc;
+        document.getElementById("word-eng").innerText = info.eng;
+        document.getElementById("word-esp").innerText = info.esp;
+
+        document.getElementById("modal-overlay").style.display = "flex";
+    }
+
+    function closeModal() {
+        document.getElementById("modal-overlay").style.display = "none";
+    }
+
+    // 3. TTS (소리 내어 읽기) 기능
+    function speakText() {
+        const outputBox = document.getElementById("output-text");
+        const textToSpeak = outputBox.textContent || outputBox.innerText;
+
+        if (textToSpeak === "" || textToSpeak.startsWith("변환된 쉬운 문장이")) {
+            alert("먼저 문장을 변환해 주세요!");
+            return;
+        }
+
+        if (synth.speaking) {
+            synth.cancel();
+            return;
+        }
+
+        currentUtterance = new SpeechSynthesisUtterance(textToSpeak);
+        currentUtterance.lang = 'ko-KR';
+        currentUtterance.rate = 1.0;
+        currentUtterance.pitch = 1.0;
+
+        synth.speak(currentUtterance);
+    }
+</script>
+
+</body>
+</html>
